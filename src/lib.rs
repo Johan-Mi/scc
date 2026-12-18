@@ -2,7 +2,6 @@ use std::collections::hash_map::{Entry, HashMap};
 use std::hash::Hash;
 
 pub struct Tarjan<Node, NodeUnmanaged> {
-    result: jagged::Vec<Node>,
     stack: Vec<Node>,
     low: HashMap<NodeUnmanaged, usize>,
 }
@@ -13,6 +12,7 @@ impl<Node, NodeUnmanaged> Tarjan<Node, NodeUnmanaged> {
         node: Node,
         successors: &impl Fn(Node) -> I,
         unmanaged: &impl Fn(Node) -> NodeUnmanaged,
+        output: &mut impl FnMut(&[Node]),
     ) where
         Node: Copy,
         NodeUnmanaged: Eq + Hash,
@@ -27,7 +27,7 @@ impl<Node, NodeUnmanaged> Tarjan<Node, NodeUnmanaged> {
         self.stack.push(node);
 
         for successor in successors(node) {
-            self.visit(successor, successors, unmanaged);
+            self.visit(successor, successors, unmanaged, output);
             let other = self.low[&unmanaged(successor)];
             let l = self
                 .low
@@ -37,24 +37,17 @@ impl<Node, NodeUnmanaged> Tarjan<Node, NodeUnmanaged> {
         }
 
         if num == self.low[&unmanaged(node)] {
-            let done = self.stack[stack_pos..]
-                .iter()
-                .map(|&it| (unmanaged(it), usize::MAX));
-            self.low.extend(done);
-            self.result.extend(self.stack.drain(stack_pos..));
-            self.result.delimit();
+            let component = &self.stack[stack_pos..];
+            output(component);
+            self.low
+                .extend(component.iter().map(|&it| (unmanaged(it), usize::MAX)));
         }
-    }
-
-    #[must_use]
-    pub fn finish(self) -> jagged::Vec<Node> {
-        self.result
     }
 }
 
 impl<Node, NodeUnmanaged> Default for Tarjan<Node, NodeUnmanaged> {
     fn default() -> Self {
-        let (result, stack, low) = (jagged::Vec::default(), Vec::new(), HashMap::new());
-        Self { result, stack, low }
+        let (stack, low) = (Vec::new(), HashMap::new());
+        Self { stack, low }
     }
 }
