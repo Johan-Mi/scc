@@ -41,6 +41,7 @@ impl<Node, NodeUnmanaged> Tarjan<Node, NodeUnmanaged> {
             output(component);
             self.low
                 .extend(component.iter().map(|&it| (unmanaged(it), usize::MAX)));
+            self.stack.truncate(stack_pos);
         }
     }
 }
